@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Production Todo App</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>📝 Todo Application</h1>
+        <p class="subtitle">Production-ready full-stack app</p>
+      </header>
+
+      <!-- Connection Status -->
+      <div id="connectionStatus" class="status-bar hidden">
+        <span class="status-icon">⚠️</span>
+        <span id="statusMessage">Connecting to server...</span>
+      </div>
+
+      <!-- Add Todo Form -->
+      <div class="add-todo-section">
+        <form id="addTodoForm">
+          <input
+            type="text"
+            id="todoInput"
+            placeholder="What needs to be done?"
+            required
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary">
+            <span class="btn-text">Add Todo</span>
+            <span class="btn-loader hidden">⏳</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Todo Stats -->
+      <div class="stats">
+        <div class="stat-item">
+          <span class="stat-label">Total:</span>
+          <span id="totalCount" class="stat-value">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Active:</span>
+          <span id="activeCount" class="stat-value">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Completed:</span>
+          <span id="completedCount" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="loadingState" class="loading">
+        <div class="spinner"></div>
+        <p>Loading todos...</p>
+      </div>
+
+      <!-- Error State -->
+      <div id="errorState" class="error-message hidden">
+        <span class="error-icon">❌</span>
+        <p id="errorText"></p>
+        <button onclick="location.reload()" class="btn btn-secondary">
+          Retry
+        </button>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">✨</div>
+        <h2>No todos yet</h2>
+        <p>Add your first todo to get started!</p>
+      </div>
+
+      <!-- Todos List -->
+      <ul id="todoList" class="todo-list hidden"></ul>
+    </div>
+
+    <footer>
+      <p>Built with Node.js, Express, PostgreSQL & Vanilla JavaScript</p>
+      <p class="health-status">
+        Server: <span id="healthStatus" class="status-indicator">🔄</span>
+      </p>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

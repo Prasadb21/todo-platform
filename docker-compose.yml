@@ -1,0 +1,183 @@
+version: "3.8"
+
+services:
+  # PostgreSQL Database
+  # Kubernetes equivalent: StatefulSet with PersistentVolumeClaim
+  postgres:
+    image: postgres:15-alpine
+    container_name: todo-postgres
+    restart: unless-stopped
+    environment:
+      # Use secrets in Kubernetes (kubectl create secret)
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-todoapp}
+    volumes:
+      # Kubernetes: Use PersistentVolumeClaim for data persistence
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-todoapp}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - todo-network
+
+  # Backend API Service
+  # Kubernetes equivalent: Deployment with Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: todo-backend
+    restart: unless-stopped
+    environment:
+      # Use ConfigMap for non-sensitive config in Kubernetes
+      NODE_ENV: production
+      PORT: 3000
+      # Use Secrets for sensitive data in Kubernetes
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-todoapp}
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    networks:
+      - todo-network
+    # Kubernetes resource management
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+
+  # Frontend Service (Nginx)
+  # Kubernetes equivalent: Deployment with Service and Ingress
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: todo-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    networks:
+      - todo-network
+    # Kubernetes resource management
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+        reservations:
+          cpus: "0.25"
+          memory: 64M
+
+networks:
+  todo-network:
+    driver: bridge
+    # Kubernetes: Services communicate via cluster DNS
+
+volumes:
+  postgres_data:
+    driver: local
+    # Kubernetes: Define PersistentVolumeClaim in separate manifest
+
+# Kubernetes Migration Notes:
+# ===========================
+#
+# 1. CONFIGMAPS (Non-sensitive configuration):
+#    kubectl create configmap todo-config \
+#      --from-literal=NODE_ENV=production \
+#      --from-literal=DB_HOST=postgres-service \
+#      --from-literal=DB_PORT=5432
+#
+# 2. SECRETS (Sensitive data):
+#    kubectl create secret generic todo-secrets \
+#      --from-literal=DB_USER=postgres \
+#      --from-literal=DB_PASSWORD=your-secure-password \
+#      --from-literal=DB_NAME=tododb
+#
+# 3. PERSISTENT VOLUME CLAIM (Database storage):
+#    apiVersion: v1
+#    kind: PersistentVolumeClaim
+#    metadata:
+#      name: postgres-pvc
+#    spec:
+#      accessModes:
+#        - ReadWriteOnce
+#      resources:
+#        requests:
+#          storage: 10Gi
+#
+# 4. HEALTH PROBES (In deployment manifest):
+#    livenessProbe:
+#      httpGet:
+#        path: /health
+#        port: 3000
+#      initialDelaySeconds: 30
+#      periodSeconds: 10
+#    readinessProbe:
+#      httpGet:
+#        path: /ready
+#        port: 3000
+#      initialDelaySeconds: 10
+#      periodSeconds: 5
+#
+# 5. SERVICE (Expose deployment):
+#    apiVersion: v1
+#    kind: Service
+#    metadata:
+#      name: backend-service
+#    spec:
+#      selector:
+#        app: todo-backend
+#      ports:
+#        - protocol: TCP
+#          port: 3000
+#          targetPort: 3000
+#      type: ClusterIP
+#
+# 6. INGRESS (External access):
+#    apiVersion: networking.k8s.io/v1
+#    kind: Ingress
+#    metadata:
+#      name: todo-ingress
+#    spec:
+#      rules:
+#      - host: todo.example.com
+#        http:
+#          paths:
+#          - path: /
+#            pathType: Prefix
+#            backend:
+#              service:
+#                name: frontend-service
+#                port:
+#                  number: 80
