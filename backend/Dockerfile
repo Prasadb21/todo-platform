@@ -1,50 +1,27 @@
-# Multi-stage build for production
-FROM node:18-alpine AS builder
-
-RUN apk add --no-cache curl
-
-# Set working directory
-WORKDIR /app
-
-# Copy package files
-COPY package*.json ./
-
-# Install dependencies
-RUN npm ci --only=production
-
-# Production stage
+# ---- Base Image ----
 FROM node:18-alpine
 
-# Install runtime tools
-RUN apk add --no-cache dumb-init curl
-
-# Create non-root user for security
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001
-
-# Set working directory
+# Create app directory
 WORKDIR /app
 
-# Copy dependencies from builder
-COPY --from=builder --chown=nodejs:nodejs /app/node_modules ./node_modules
+# Copy only package files first (better caching)
+COPY package*.json ./
 
-# Copy application code
-COPY --chown=nodejs:nodejs . .
+# Install only production dependencies
+RUN npm ci --only=production
 
-# Switch to non-root user
-USER nodejs
+# Copy app source
+COPY . .
 
-# Expose port
-EXPOSE 3000
+# Set environment
+ENV NODE_ENV=production
 
-# Health check
-# Kubernetes note: This Docker healthcheck is supplementary
-# Use liveness/readiness probes in K8s deployment manifest
-HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:3000/health || exit 1
+# Use non-root user
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
 
-# Use dumb-init to handle signals properly
-ENTRYPOINT ["dumb-init", "--"]
+# Expose app port
+EXPOSE 5000
 
-# Start application
+# Start app
 CMD ["node", "server.js"]
